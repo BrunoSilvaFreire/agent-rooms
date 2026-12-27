@@ -1,5 +1,7 @@
 # Security
 
+Agent Rooms is alpha software and has had no outside security review. Only the newest version gets fixes.
+
 Please report a weakness privately: on GitHub, **Security** > **Report a vulnerability**. Do not open a public issue.
 
 What to know before you run it:

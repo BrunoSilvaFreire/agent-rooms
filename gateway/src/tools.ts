@@ -78,7 +78,7 @@ export function enterSchema() {
 export function buildServer(services: Services, call: CallContext): McpServer {
   const { agents, rooms, inbox } = services;
   const { connection } = call;
-  const server = new McpServer({ name: "agents", version: "0.1.0" }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: "agents", version: "0.1.0-alpha.1" }, { instructions: INSTRUCTIONS });
 
   const reply = (body: unknown): CallToolResult => ({ content: [{ type: "text", text: JSON.stringify(body) }] });
 

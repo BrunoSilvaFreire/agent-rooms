@@ -1,0 +1,84 @@
+{
+  "_comment": "Merge hooks into ~/.claude/settings.json.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "agents",
+            "tool": "turn_event",
+            "timeout": 2,
+            "input": {
+              "program": "claude",
+              "program_session_id": "${session_id}",
+              "event": "turn_started"
+            }
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "agents",
+            "tool": "turn_event",
+            "timeout": 2,
+            "input": {
+              "program": "claude",
+              "program_session_id": "${session_id}",
+              "event": "turn_ended",
+              "outcome": "completed",
+              "model": "${model}",
+              "background_tasks": "${background_tasks}"
+            }
+          },
+          {
+            "type": "command",
+            "command": "exec \"$HOME/.config/agents-gateway/claude-wait.py\"",
+            "asyncRewake": true,
+            "timeout": 86400
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "agents",
+            "tool": "turn_event",
+            "timeout": 2,
+            "input": {
+              "program": "claude",
+              "program_session_id": "${session_id}",
+              "event": "turn_ended",
+              "outcome": "interrupted"
+            }
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "agents",
+            "tool": "turn_event",
+            "timeout": 2,
+            "input": {
+              "program": "claude",
+              "program_session_id": "${session_id}",
+              "event": "turn_ended",
+              "outcome": "failed"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,56 @@
+# The gateway and the message store behind it. Both ports are open to this machine only; see "Several machines" in README.md.
+services:
+  relaycast:
+    # The gateway is tested against exactly this version.
+    image: ghcr.io/agentworkforce/relaycast-self-host@sha256:33ada5ffc7984c5d3d145d8b8758f91ef8e126fe76f33d89de21c11775a9bd4d # v12.15.0
+    restart: unless-stopped
+    # Not published: only the gateway may reach it. Its secrets are made at the first start.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        umask 077
+        for name in internal bootstrap; do
+          [ -s /data/$$name-secret ] || node -p 'crypto.randomBytes(32).toString("hex")' > /data/$$name-secret
+        done
+        export RELAYCAST_INTERNAL_SECRET="$$(cat /data/internal-secret)" RELAYCAST_WORKSPACE_BOOTSTRAP_SECRET="$$(cat /data/bootstrap-secret)"
+        exec /opt/relaycast/start.sh --base-url https://relaycast.invalid --db /data/relaycast.db --port 8787
+    environment:
+      RELAYCAST_CREDENTIAL_FORMAT: legacy
+    volumes: [relaycast:/data]
+
+  gateway:
+    build: .
+    restart: unless-stopped
+    depends_on: [relaycast]
+    command: ["sh", "-c", "node src/admin.ts setup && exec node src/main.ts"]
+    ports:
+      - "${AGENTS_BIND:-127.0.0.1:18790}:8080" # Agents
+      - "${UI_BIND:-127.0.0.1:18791}:8081" # The page
+    environment:
+      RELAYCAST_URL: http://relaycast:8787
+      DATABASE_PATH: /data/gateway.db
+      TOKEN_KEY_FILE: /data/token-key
+      HOST_KEYS_FILE: /data/host-keys.json
+      RELAYCAST_WORKSPACE_KEY_FILE: /data/workspace-key
+      UI_PORT: "8081"
+      UI_PASSWORD_FILE: /data/ui-password
+      UI_NAME: ${UI_NAME:-owner}
+      PUBLIC_URL: ${PUBLIC_URL:-http://127.0.0.1:18791}
+      # Several people: an OpenID Connect provider instead of the password.
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET_FILE: /data/oidc-client-secret
+      OIDC_SCOPE: ${OIDC_SCOPE:-}
+      OIDC_ROLES_CLAIM: ${OIDC_ROLES_CLAIM:-}
+      OIDC_ROLE: ${OIDC_ROLE:-}
+    volumes: [gateway:/data]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8082/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  relaycast:
+  gateway:

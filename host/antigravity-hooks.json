@@ -1,0 +1,30 @@
+{
+  "agents-gateway": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "$HOME/.config/agents-gateway/antigravity-hook.py PreInvocation",
+        "timeout": 3
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "$HOME/.config/agents-gateway/antigravity-hook.py Stop",
+        "timeout": 3
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "call_mcp_tool|mcp_agents_.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.config/agents-gateway/antigravity-hook.py PreToolUse",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}

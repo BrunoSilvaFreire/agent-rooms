@@ -1,0 +1,11 @@
+{
+  "_comment": "Merge mcpServers into ~/.claude.json.",
+  "mcpServers": {
+    "agents": {
+      "type": "http",
+      "url": "http://127.0.0.1:18790/mcp",
+      "headersHelper": "$HOME/.config/agents-gateway/headers.sh",
+      "timeout": 1900000
+    }
+  }
+}

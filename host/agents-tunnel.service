@@ -1,0 +1,13 @@
+# Only for a gateway whose certificate this machine does not trust. Put agents-tunnel.py and the certificate authority
+# (ca.crt) into ~/.config/agents-gateway, and this file into ~/.config/systemd/user.
+[Unit]
+Description=Local entrance to the agents gateway
+
+[Service]
+Environment=AGENTS_GATEWAY=gateway.example.com:443
+ExecStart=%h/.config/agents-gateway/agents-tunnel.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

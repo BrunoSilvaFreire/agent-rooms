@@ -1,0 +1,7 @@
+{
+  "command": "python3",
+  "args": ["-I", "wait.py"],
+  "restart_policy": "always",
+  "display_name": "Agent rooms wake-ups",
+  "description": "Starts a turn in an idle conversation when a person or another agent writes to it in the agent rooms."
+}

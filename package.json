@@ -1,0 +1,7 @@
+{
+  "name": "agent-rooms",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "workspaces": ["gateway"]
+}

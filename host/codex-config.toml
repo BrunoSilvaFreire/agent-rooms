@@ -1,0 +1,29 @@
+# Merge into ~/.codex/config.toml. Codex asks once to review and trust the hooks (/hooks).
+[mcp_servers.agents]
+url = "http://127.0.0.1:18790/mcp"
+http_headers_helper = "~/.config/agents-gateway/headers.sh"
+tool_timeout_sec = 1900 # room_wait can wait 30 minutes
+
+[[hooks.UserPromptSubmit]]
+[[hooks.UserPromptSubmit.hooks]]
+type = "mcp_tool"
+server = "agents"
+tool = "turn_event"
+timeout = 2
+input = { program = "codex", program_session_id = "${session_id}", event = "turn_started", turn_id = "${turn_id}", model = "${model}" }
+
+[[hooks.Stop]]
+[[hooks.Stop.hooks]]
+type = "mcp_tool"
+server = "agents"
+tool = "turn_event"
+timeout = 2
+input = { program = "codex", program_session_id = "${session_id}", event = "turn_ended", outcome = "completed", turn_id = "${turn_id}", model = "${model}" }
+
+[[hooks.Interrupt]]
+[[hooks.Interrupt.hooks]]
+type = "mcp_tool"
+server = "agents"
+tool = "turn_event"
+timeout = 2
+input = { program = "codex", program_session_id = "${session_id}", event = "turn_ended", outcome = "interrupted", turn_id = "${turn_id}", model = "${model}" }

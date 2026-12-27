@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- The password form. Not used when the gateway has an OpenID Connect provider. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Log in · Agent rooms</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/login.js"></script>
+</head>
+<body class="login">
+  <form id="login">
+    <h1>Agent rooms</h1>
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" required autofocus>
+    <p id="problem" role="alert"></p>
+    <button type="submit">Log in</button>
+  </form>
+</body>
+</html>

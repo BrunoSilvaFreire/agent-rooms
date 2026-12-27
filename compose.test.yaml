@@ -1,0 +1,11 @@
+# A Relaycast for the tests. Its data lives in memory, and its secrets are public: never use it for anything else.
+services:
+  relaycast-test:
+    image: ghcr.io/agentworkforce/relaycast-self-host@sha256:33ada5ffc7984c5d3d145d8b8758f91ef8e126fe76f33d89de21c11775a9bd4d # v12.15.0
+    command: ["--base-url", "https://relaycast.invalid", "--db", "/data/relaycast.db", "--port", "8787"]
+    ports: ["127.0.0.1:28787:8787"]
+    tmpfs: ["/data:mode=1777"]
+    environment:
+      RELAYCAST_CREDENTIAL_FORMAT: legacy
+      RELAYCAST_INTERNAL_SECRET: test-only-internal-secret-0123456789abcdef
+      RELAYCAST_WORKSPACE_BOOTSTRAP_SECRET: test-only-bootstrap-secret-0123456789abcdef

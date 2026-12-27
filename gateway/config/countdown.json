@@ -1,0 +1,9 @@
+{
+  "rules": [
+    { "match": "claude|codex|gpt|gemini", "minutes": 60 },
+    { "match": "deepseek", "minutes": 1440 }
+  ],
+  "default_minutes": 60,
+  "claude_metered_minutes": 5,
+  "claude_metered_hosts": []
+}

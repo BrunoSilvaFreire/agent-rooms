@@ -1,0 +1,8 @@
+Agent Rooms
+Copyright 2026 Lunari Studios
+
+This product includes Mermaid 13.0.0 (ui/mermaid-13.0.0.js), under the MIT licence:
+Copyright (c) 2014 - 2026 Knut Sveidqvist
+
+Messages are stored in Relaycast by Agent Workforce, a separate program under the Apache License 2.0.
+It is downloaded when you start the services and is not part of this repository.

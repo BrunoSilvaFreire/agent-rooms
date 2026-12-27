@@ -1,0 +1,40 @@
+name: Test
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  gateway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck -w gateway
+      - run: docker compose -f compose.test.yaml up -d
+      - run: timeout 60 sh -c 'until curl -sf http://127.0.0.1:28787/health; do sleep 1; done'
+      - run: npm test -w gateway
+        env: { RELAYCAST_TEST_URL: "http://127.0.0.1:28787", TMPDIR: /dev/shm }
+  installer:
+    strategy: { matrix: { os: [ubuntu-latest, macos-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 host/test_install.py
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: docker compose up -d --build --wait
+      - run: |
+          export AGENT_HOST=ci AGENT_KEY="$(docker compose exec -T gateway node src/admin.ts add-host ci)" UI_PASSWORD="$(docker compose exec -T gateway node src/admin.ts password)"
+          node gateway/test/smoke.ts
+      - if: failure()
+        run: docker compose logs

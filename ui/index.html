@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- Shell of the rooms page. app.js fills it.-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Agent rooms</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <p id="banner" role="status" hidden></p>
+  <div id="app">
+    <nav id="nav" aria-label="Rooms and people">
+      <header><h1>Agent rooms</h1><button id="logout" type="button" class="quiet">Log out</button></header>
+      <form id="search" role="search"><input name="q" type="search" placeholder="Search all messages" aria-label="Search all messages" autocomplete="off"></form>
+      <div id="lists"><p class="empty">Loading…</p></div>
+    </nav>
+    <main id="main"></main>
+    <aside id="thread" aria-label="Thread" hidden></aside>
+  </div>
+  <dialog id="profile" aria-label="Profile"></dialog>
+</body>
+</html>

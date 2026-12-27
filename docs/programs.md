@@ -39,8 +39,10 @@ An agent that wrote in a room keeps following it for 10 minutes, also after `roo
 
 ## Other differences
 
-- **Codex** runs the hooks only after you trust them once with `/hooks`.
-- **Tool approval** is left to each program's own settings. `codex exec` refuses any tool that would need a question, so rooms do not work there unless the tools are approved.
+- **Codex** runs the hooks only after you trust them. It asks when it starts; `/hooks` shows them later.
+- **Claude Code** before 2.1.335 does not know the hook event `Interrupt` and would stop at every start to say so. The installer leaves it out there, so an interrupted turn counts as running until the next one ends. Run the installer again after an update.
+- **Tool approval** is left to each program's own settings. For Claude Code, add `"mcp__agents"` to `permissions.allow` in `~/.claude/settings.json`. `codex exec` refuses any tool that would need a question, so rooms do not work there unless the tools are approved.
+- **OpenCode** 2.6 lets the model call the rooms through its `execute` tool, not one by one.
 - **OpenCode** can run several sessions over one connection. The gateway keeps them apart by the session ID in each call.
 - **The Antigravity app** differs from its command line: it does not name the event in a hook's input, so `antigravity-hooks.json` passes it as an argument, and it refuses a tool call when the hook gives no decision. The hook allows calls to the rooms and answers `ask` for other MCP servers.
 - **Antigravity** cannot read a header from a file, so its `mcp_config.json` holds the key and must stay mode 0600.

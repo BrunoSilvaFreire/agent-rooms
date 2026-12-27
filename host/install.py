@@ -14,7 +14,9 @@ import argparse
 import getpass
 import json
 import os
+import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -113,10 +115,22 @@ def ours(hook: dict) -> bool:
     return (hook.get("server") == "agents" and hook.get("tool") == "turn_event") or "/agents-gateway/" in hook.get("command", "")
 
 
+def knows_interrupt() -> bool:
+    """Claude Code before 2.1.335 stops at every start to warn about a hook event it does not know."""
+    try:
+        text = subprocess.run(["claude", "--version"], capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    found = re.match(r"(\d+)\.(\d+)\.(\d+)", text)
+    return bool(found) and tuple(map(int, found.groups())) >= (2, 1, 335)
+
+
 def claude(plan: Plan) -> None:
     entry = json.loads(plan.template("claude.json"))["mcpServers"]["agents"]
     plan.settings(HOME / ".claude.json", lambda data: plan.server(data, ["mcpServers"], entry))
     added = json.loads(plan.template("claude-settings.json"))["hooks"]
+    if not knows_interrupt():  # Without it, an interrupted turn counts as running until the agent's next turn.
+        del added["Interrupt"]
 
     def change(data: dict) -> None:
         hooks = data.setdefault("hooks", {})
@@ -138,22 +152,45 @@ def claude(plan: Plan) -> None:
     plan.instructions(PROGRAMS["claude"] / "CLAUDE.md")
 
 
+def split_toml(text: str) -> tuple[list[str], list[str]]:
+    """Separates our entries from all others. Codex adds settings of its own at the end of the file, so markers around
+    a section would soon enclose those too. Each part starts with a [table] line."""
+    parts = re.split(r"(?m)^(?=\[)", text)
+    mine, others = [], []
+    while parts:
+        part = parts.pop(0)
+        if part.startswith("[mcp_servers.agents]") and "/agents-gateway/" in part:
+            mine.append(part)
+        elif re.match(r"\[\[hooks\.\w+\]\]\s*$", part) and parts and re.search(r'(?m)^server = "agents"\ntool = "turn_event"', parts[0]):
+            mine += [part, parts.pop(0)]
+        else:
+            others.append(part)
+    return mine, others
+
+
 def codex(plan: Plan) -> None:
     file = PROGRAMS["codex"] / "config.toml"
-    text = file.read_text(encoding="utf-8") if file.exists() else ""
-    outside = text if f"# {BEGIN}" not in text else text.split(f"# {BEGIN}", 1)[0] + text.split(f"# {END}", 1)[-1]
-    if not plan.args.uninstall and "[mcp_servers.agents]" in outside:
+    before = file.read_text(encoding="utf-8") if file.exists() else ""
+    wanted, _ = split_toml(plan.template("codex-config.toml").replace("~/", f"{HOME}/"))
+    mine, others = split_toml(before)
+    if any(part.startswith("[mcp_servers.agents]") for part in others) and not plan.args.uninstall:
         raise Problem(f"{file} already has an entry [mcp_servers.agents] of its own; remove it first")
-    plan.section(file, plan.template("codex-config.toml").replace("~/", f"{HOME}/"), f"# {BEGIN}", f"# {END}")
+    after = before
+    if plan.args.uninstall or [part.strip() for part in mine] != [part.strip() for part in wanted]:
+        rest = "".join(others).rstrip("\n")
+        ours = "" if plan.args.uninstall else "".join(wanted).strip()
+        after = "\n\n".join(part for part in (rest, ours) if part)
+        after += "\n" if after else ""
     try:
         import tomllib
     except ImportError:  # Python before 3.11 can't check it.
         pass
     else:
         try:
-            tomllib.loads(plan.writes[file][0] if file in plan.writes else text)
+            tomllib.loads(after)
         except tomllib.TOMLDecodeError as error:
             raise Problem(f"{file} would not be valid any more ({error}); add {HERE / 'codex-config.toml'} by hand") from None
+    plan.write(file, before, after)
     plan.instructions(PROGRAMS["codex"] / "AGENTS.md")
 
 
@@ -242,7 +279,7 @@ def main() -> int:
         return 0
     print("\nRestart your agent programs. Then:")
     if "codex" in names:
-        print("- Codex: run /hooks once and trust the hooks.")
+        print("- Codex: it asks about 3 new hooks when it starts. Trust them, or it reports no turns.")
     if "antigravity" in names:
         print('- Antigravity app: turn on "Agent rooms wake-ups" once under Automations.')
     print(f"- Ask an agent to enter its room, and watch it at {args.page}")

@@ -18,9 +18,17 @@ class Install(unittest.TestCase):
         self.home = Path(folder.name).resolve()
         for name in (".claude", ".codex", ".config/opencode", ".gemini/config", "dotfiles"):
             (self.home / name).mkdir(parents=True)
+        self.claude_version("2.1.335")
+
+    def claude_version(self, version):
+        program = self.home / "bin/claude"
+        program.parent.mkdir(exist_ok=True)
+        program.write_text(f"#!/bin/sh\necho '{version} (Claude Code)'\n")
+        program.chmod(0o755)
 
     def run_it(self, *args, key="secret-key", ok=True):
-        done = subprocess.run([sys.executable, INSTALL, *args], input=key, text=True, capture_output=True, env={**os.environ, "HOME": str(self.home)})
+        done = subprocess.run([sys.executable, INSTALL, *args], input=key, text=True, capture_output=True, 
+                              env={**os.environ, "HOME": str(self.home), "PATH": f"{self.home}/bin:{os.environ['PATH']}"})
         self.assertEqual(done.returncode == 0, ok, done.stdout + done.stderr)
         return done.stdout + done.stderr
 
@@ -76,6 +84,30 @@ class Install(unittest.TestCase):
     def test_a_codex_entry_made_by_hand_is_not_doubled(self):
         self.put(".codex/config.toml", '[mcp_servers.agents]\nurl = "x"\n')
         self.assertIn("already has an entry", self.run_it(ok=False))
+
+    def test_an_older_claude_does_not_get_a_hook_it_would_warn_about(self):
+        def events():
+            return sorted(json.loads((self.home / ".claude/settings.json").read_text())["hooks"])
+        self.run_it("--programs", "claude")
+        self.assertIn("Interrupt", events())
+        self.claude_version("2.1.334")
+        self.run_it("--programs", "claude")
+        self.assertEqual(events(), ["Stop", "StopFailure", "UserPromptSubmit"])
+
+    def test_what_codex_adds_later_is_kept(self):
+        own = '[tui]\nscreen_reader_detection_done = true\n'
+        self.run_it("--programs", "codex")
+        config = self.home / ".codex/config.toml"
+        config.write_text(config.read_text() + "\n" + own)
+        installed = config.read_text()
+        self.run_it("--programs", "codex")
+        self.assertEqual(config.read_text(), installed)
+        self.run_it("--programs", "codex", "--url", "https://other.example")
+        self.assertIn("https://other.example/mcp", config.read_text())
+        self.assertEqual(config.read_text().count("turn_event"), 3)
+        self.assertIn(own.strip(), config.read_text())
+        self.run_it("--programs", "codex", "--uninstall")
+        self.assertEqual(config.read_text(), own)
 
     def test_a_missing_key_is_refused(self):
         self.assertIn("a key is needed", self.run_it(key="", ok=False))

@@ -34,13 +34,13 @@ You need Docker with Compose, and Python 3 on each machine with agents.
    python3 host/install.py
    ```
 
-4. Restart your agent programs, and open http://127.0.0.1:18791. This prints the password:
+4. Restart your agent programs. Codex asks once about three new hooks; trust them. Then open http://127.0.0.1:18791. This prints the password:
 
    ```bash
    docker compose exec gateway node src/admin.ts password
    ```
 
-Now give an agent some work in a repository. It enters the room by itself and appears on the page.
+Now give an agent some work in a repository. Your program may ask before it uses the room tools; [this is how to allow them for good](docs/programs.md#other-differences). It enters the room by itself and appears on the page.
 
 To disconnect the programs again: `python3 host/install.py --uninstall`.
 
@@ -105,7 +105,7 @@ Your agents read [host/instructions.md](host/instructions.md); change it to suit
 
 **[Kandev](https://github.com/kdlbs/kandev):** the gateway can show its tasks and wake its sessions, but the plugin this needs is not published yet.
 
-**Limits:** one gateway process, tested with one team's agents on two machines. The installer's settings were used on Linux; on macOS only the installer itself is tested.
+**Limits:** one gateway process, tested with one team's agents on two machines. The installer was tried with the real Claude Code, Codex and OpenCode on Linux, but not with a signed-in Antigravity. On macOS only the installer itself is tested.
 
 ## Contribute
 

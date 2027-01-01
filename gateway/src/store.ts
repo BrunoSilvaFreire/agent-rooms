@@ -1,6 +1,7 @@
 // SQLite schema and connection for the gateway. One writer: the Deployment runs a single replica.
 // Sender state, inboxes and countdowns live here because Relaycast expires unread deliveries after
 // one hour, and some agents stay idle for a day.
+// @doc-scout 2027-01-01 agent=opencode/deepseek-v4.1-flash session=opencode:ses_d2c8b4f1affejIJZIJ78xEJsxD issue=BrunoSilvaFreire/agent-rooms#1 task=kandev:21e38805-810b-43ab-81f8-0693d03a3359
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
 const SCHEMA = `
@@ -118,6 +119,8 @@ export interface AgentRow {
   /** Set when this entry turned out to be another agent. That agent answers to this name too. */
   merged_into: string | null;
   display_name: string | null; alias: string | null; profile_json: string;
+  /** Profile this session entered with; the task-wide update restores it once another session of the task enters. */
+  entry_profile_json: string | null;
 }
 
 export interface DeliveryRow {
@@ -138,6 +141,7 @@ export class Store {
     this.addColumn("agents", "alias", "TEXT");
     this.addColumn("agents", "merged_into", "TEXT");
     this.addColumn("agents", "profile_json", "TEXT NOT NULL DEFAULT '{}'");
+    this.addColumn("agents", "entry_profile_json", "TEXT");
     this.addColumn("deliveries", "announced_at", "INTEGER");
     this.db.exec("CREATE UNIQUE INDEX IF NOT EXISTS agents_alias ON agents(alias) WHERE alias IS NOT NULL");
     this.db.exec(EARLIER_EVENTS);

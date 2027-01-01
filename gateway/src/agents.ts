@@ -1,4 +1,5 @@
 // Agent identity and the state machine: active, idle, retired. Nothing here calls a model or Relaycast.
+// @doc-scout 2027-01-01 agent=opencode/deepseek-v4.1-flash session=opencode:ses_d2c8b4f1affejIJZIJ78xEJsxD issue=BrunoSilvaFreire/agent-rooms#1 task=kandev:21e38805-810b-43ab-81f8-0693d03a3359
 import type { CountdownRules } from "./config.ts";
 import { groupOf, handleOf, mergeProfile, pickName, type ProfileInput, readProfile } from "./identity.ts";
 import type { Locks } from "./locks.ts";
@@ -123,11 +124,33 @@ export class Agents {
     if (role !== undefined && !agent.via_kandev) this.setProfile(agent, { title: role, fields: [] });
   }
 
-  /** Kandev describes a task: every session of it that has not retired shows that. */
+  /**
+   * Kandev describes a task. Only its newest session shows that; an earlier session keeps the step it ran under.
+   * Fixes BrunoSilvaFreire/agent-rooms#1.
+   */
   setTaskProfile(host: string, task: string, change: ProfileInput): number {
-    const rows = this.store.all<AgentRow>("SELECT * FROM agents WHERE host = ? AND task = ? AND via_kandev = 1 AND state <> 'retired'", host, task);
+    const rows = this.store.all<AgentRow>(
+      `SELECT * FROM agents WHERE host = ? AND task = ? AND via_kandev = 1 AND state <> 'retired'
+       ORDER BY created_at DESC, rowid DESC LIMIT 1`, host, task);
     for (const agent of rows) this.setProfile(agent, change);
     return rows.length;
+  }
+
+  /**
+   * A Kandev session entered under this profile. Remember it, and put the task's other sessions back on the
+   * profile they entered with: Kandev announces a step change before the next session exists, so the update may
+   * have landed on the session that just finished. Fixes BrunoSilvaFreire/agent-rooms#1.
+   */
+  enterProfile(agent: AgentRow, change: ProfileInput): void {
+    this.setProfile(agent, change);
+    this.store.run("UPDATE agents SET entry_profile_json = profile_json WHERE id = ?", agent.id);
+    if (!agent.task) return;
+    const restored = this.store.run(
+      `UPDATE agents SET profile_json = entry_profile_json
+       WHERE host = ? AND task = ? AND via_kandev = 1 AND id <> ?
+         AND entry_profile_json IS NOT NULL AND profile_json <> entry_profile_json`,
+      agent.host, agent.task, agent.id);
+    if (restored) this.onChange();
   }
 
   bySession(host: string, sessionId: string): AgentRow | undefined {

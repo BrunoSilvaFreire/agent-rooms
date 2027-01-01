@@ -1,4 +1,5 @@
 // Acceptance examples of increment I6, named by their A-ID in docs/plans/2026-12-23-agent-coordination-v3.
+// @doc-scout 2027-01-01 agent=opencode/deepseek-v4.1-flash session=opencode:ses_d2c8b4f1affejIJZIJ78xEJsxD issue=BrunoSilvaFreire/agent-rooms#1 task=kandev:21e38805-810b-43ab-81f8-0693d03a3359
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -618,6 +619,19 @@ describe("gateway", () => {
       const answer = await (await h.http("/v1/rooms/enter", body)).json() as any;
       return h.gateway.agents.byName(answer.you.name)!;
     };
+    // Agent Rooms #1 (plan revision 1, task 21e38805): a task's step change must not relabel its earlier sessions.
+    const profileField = (key: string, value: string) => ({ key, label: key, value });
+    type ProfileChange = { title: string; fields: ReturnType<typeof profileField>[] };
+    const enterSession = async (repository: string, task: string, programSessionId: string, model: string, profile: ProfileChange) => {
+      const body = { repository, host: "laptop", checkout: "unknown", branch: "main", working_on: "title", task, program_session_id: programSessionId, model, profile };
+      const response = await h.http("/v1/rooms/enter", body);
+      assert.equal(response.status, 200);
+      const answer = await response.json() as any;
+      return h.gateway.agents.byName(answer.you.name)!;
+    };
+    const profileOf = (agent: { id: string }) => h.gateway.rooms.profile(h.gateway.agents.byId(agent.id)!);
+    const turnEnded = async (programSessionId: string) =>
+      assert.equal((await h.http("/v1/turn-events", { program: "kandev", program_session_id: programSessionId, event: "turn_ended", outcome: "completed" })).status, 202);
 
     test("@here and @all reach active and idle agents, say who is idle, and nobody outside the room", async () => {
       const repository = repo();
@@ -686,6 +700,111 @@ describe("gateway", () => {
       assert.deepEqual(profile.fields, [field("step", "Review")]);
       const bad = { task: "abcd7777-1", fields: [{ ...field("x", "y"), url: "javascript:alert(1)" }] };
       assert.equal((await h.http("/v1/profiles", bad)).status, 400);
+    });
+
+    test("A1: a step change announced before the next session enters does not leave the finished session relabeled", async () => {
+      const repository = repo();
+      const task = "abcd9999-1";
+      const spikeSession = op();
+      const spike = await enterSession(repository, task, spikeSession, "deepseek-v4.1-flash",
+        { title: "Spike", fields: [profileField("step", "Spike")] });
+      await turnEnded(spikeSession);
+
+      const move = { task, title: "Architect", fields: [profileField("step", "Architect")] };
+      assert.deepEqual(await (await h.http("/v1/profiles", move)).json(), { updated: 1 });
+      assert.equal(profileOf(spike).title, "Architect", "the API update lands on the only session that exists so far");
+
+      const architect = await enterSession(repository, task, op(), "claude-opus-1m",
+        { title: "Architect", fields: [profileField("step", "Architect")] });
+      const finished = profileOf(spike);
+      assert.deepEqual([finished.title, finished.model, finished.fields],
+        ["Spike", "deepseek-v4.1-flash", [profileField("step", "Spike")]]);
+      const current = profileOf(architect);
+      assert.deepEqual([current.title, current.model, current.fields],
+        ["Architect", "claude-opus-1m", [profileField("step", "Architect")]]);
+    });
+
+    test("A2: with the next session already entered, a task-wide profile update changes only the newest session", async () => {
+      const repository = repo();
+      const task = "abcd9999-2";
+      const spikeSession = op();
+      const spike = await enterSession(repository, task, spikeSession, "deepseek-v4.1-flash",
+        { title: "Spike", fields: [profileField("step", "Spike")] });
+      await turnEnded(spikeSession);
+      assert.deepEqual(await (await h.http("/v1/profiles",
+        { task, title: "Architect", fields: [profileField("step", "Architect")] })).json(), { updated: 1 });
+      const architect = await enterSession(repository, task, op(), "claude-opus-1m",
+        { title: "Architect", fields: [profileField("step", "Architect")] });
+
+      const review = { task, title: "Review", fields: [profileField("step", "Review")] };
+      assert.deepEqual(await (await h.http("/v1/profiles", review)).json(), { updated: 1 });
+      const current = profileOf(architect);
+      assert.deepEqual([current.title, current.fields], ["Review", [profileField("step", "Review")]]);
+      const earlier = profileOf(spike);
+      assert.deepEqual([earlier.title, earlier.fields], ["Spike", [profileField("step", "Spike")]]);
+    });
+
+    test("A3: a task-wide profile update from the other host's key updates nothing", async () => {
+      const repository = repo();
+      const task = "abcd9999-3";
+      const spikeSession = op();
+      const spike = await enterSession(repository, task, spikeSession, "deepseek-v4.1-flash",
+        { title: "Spike", fields: [profileField("step", "Spike")] });
+      await turnEnded(spikeSession);
+      assert.deepEqual(await (await h.http("/v1/profiles",
+        { task, title: "Architect", fields: [profileField("step", "Architect")] })).json(), { updated: 1 });
+      const architect = await enterSession(repository, task, op(), "claude-opus-1m",
+        { title: "Architect", fields: [profileField("step", "Architect")] });
+
+      const review = { task, title: "Review", fields: [profileField("step", "Review")] };
+      assert.deepEqual(await (await h.http("/v1/profiles", review, "desktop")).json(), { updated: 0 });
+      assert.deepEqual([profileOf(spike).title, profileOf(spike).fields], ["Spike", [profileField("step", "Spike")]]);
+      assert.deepEqual([profileOf(architect).title, profileOf(architect).fields],
+        ["Architect", [profileField("step", "Architect")]]);
+    });
+
+    test("A4: a task-wide profile update with a javascript: field URL is rejected with 400 and changes nothing", async () => {
+      const repository = repo();
+      const task = "abcd9999-4";
+      const spikeSession = op();
+      const spike = await enterSession(repository, task, spikeSession, "deepseek-v4.1-flash",
+        { title: "Spike", fields: [profileField("step", "Spike")] });
+      await turnEnded(spikeSession);
+      assert.deepEqual(await (await h.http("/v1/profiles",
+        { task, title: "Architect", fields: [profileField("step", "Architect")] })).json(), { updated: 1 });
+      const architect = await enterSession(repository, task, op(), "claude-opus-1m",
+        { title: "Architect", fields: [profileField("step", "Architect")] });
+
+      const bad = { task, fields: [{ key: "x", label: "x", value: "y", url: "javascript:alert(1)" }] };
+      assert.equal((await h.http("/v1/profiles", bad)).status, 400);
+      assert.deepEqual([profileOf(spike).title, profileOf(spike).fields], ["Spike", [profileField("step", "Spike")]]);
+      assert.deepEqual([profileOf(architect).title, profileOf(architect).fields],
+        ["Architect", [profileField("step", "Architect")]]);
+    });
+
+    test("A5: an older session re-entering puts the newer session back on the profile it entered with", async () => {
+      const repository = repo();
+      const task = "abcd9999-5";
+      const spikeSession = op();
+      const spike = await enterSession(repository, task, spikeSession, "deepseek-v4.1-flash",
+        { title: "Spike", fields: [profileField("step", "Spike")] });
+      await turnEnded(spikeSession);
+      assert.deepEqual(await (await h.http("/v1/profiles",
+        { task, title: "Architect", fields: [profileField("step", "Architect")] })).json(), { updated: 1 });
+      const architect = await enterSession(repository, task, op(), "claude-opus-1m",
+        { title: "Architect", fields: [profileField("step", "Architect")] });
+      assert.deepEqual(await (await h.http("/v1/profiles",
+        { task, title: "Review", fields: [profileField("step", "Review")] })).json(), { updated: 1 });
+      assert.equal(profileOf(architect).title, "Review");
+
+      const resumed = await enterSession(repository, task, spikeSession, "deepseek-v4.1-flash",
+        { title: "Spike", fields: [profileField("step", "Spike")] });
+      assert.deepEqual([profileOf(resumed).title, profileOf(resumed).fields],
+        ["Spike", [profileField("step", "Spike")]]);
+      const newer = profileOf(architect);
+      assert.deepEqual([newer.title, newer.fields], ["Architect", [profileField("step", "Architect")]]);
+      const previous = profileOf(spike);
+      assert.deepEqual([previous.title, previous.fields], ["Spike", [profileField("step", "Spike")]]);
     });
 
     test("a standalone agent names its own role; in a Kandev task the step counts", async () => {

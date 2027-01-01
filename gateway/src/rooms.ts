@@ -1,4 +1,5 @@
 // The room operations behind the MCP tools: enter, status, posts, reading and who is here.
+// @doc-scout 2027-01-01 agent=opencode/deepseek-v4.1-flash session=opencode:ses_d2c8b4f1affejIJZIJ78xEJsxD issue=BrunoSilvaFreire/agent-rooms#1 task=kandev:21e38805-810b-43ab-81f8-0693d03a3359
 import type { Agents, ConnectionRow, Presence } from "./agents.ts";
 import { encrypt } from "./crypto.ts";
 import { agentNotFound, badInput, GatewayError, hostMismatch, nameUnavailable, notEntered } from "./errors.ts";
@@ -113,7 +114,7 @@ export class Rooms {
         repository, room, input.task ?? null, input.checkout, input.branch, input.working_on, JSON.stringify(input.areas ?? []),
         input.dirty_files ?? null, kandev ? 1 : 0, kandev?.model ?? null, agent.id);
       if (!kandev) this.agents.setRole(agent, input.role);
-      if (kandev?.profile) this.agents.setProfile(this.agents.byId(agent.id)!, kandev.profile);
+      if (kandev?.profile) this.agents.enterProfile(this.agents.byId(agent.id)!, kandev.profile);
       // The plugin enters for a session that may not be running, so only a turn event makes it active.
       const you = kandev && known ? this.agents.byId(agent.id)! : this.agents.touch(this.agents.byId(agent.id)!);
 
